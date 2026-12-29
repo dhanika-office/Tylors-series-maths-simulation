@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Taylor Series Simulation</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      margin: 0;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      align-items: center;
+      background: #1e293b;
+      padding: 14px 18px;
+      border-radius: 10px;
+    }
+    label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+    }
+    select, button {
+      background: #334155;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button:hover, select:hover {
+      background: #475569;
+    }
+    canvas {
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      max-width: 100%;
+    }
+    .legend {
+      display: flex;
+      gap: 20px;
+      font-size: 14px;
+    }
+    .true-fn { color: #38bdf8; font-weight: 600; }
+    .approx-fn { color: #fb923c; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h2>Taylor Series Approximation (Centered at a = 0)</h2>
+
+  <div class="controls">
+    <label>
+      Function:
+      <select id="funcSelect">
+        <option value="sin">sin(x)</option>
+        <option value="cos">cos(x)</option>
+        <option value="exp">e^x</option>
+      </select>
+    </label>
+
+    <label>
+      Max Terms (N): <span id="maxNLabel">12</span>
+      <input id="maxNSlider" type="range" min="1" max="20" value="12" />
+    </label>
+
+    <button id="playPauseBtn">Pause</button>
+    <button id="resetBtn">Restart</button>
+  </div>
+
+  <div class="legend">
+    <span class="true-fn">■ True Function f(x)</span>
+    <span class="approx-fn">■ Taylor Polynomial T_k(x)</span>
+    <span id="statusText">Terms added: 0</span>
+  </div>
+
+  <canvas id="simCanvas" width="820" height="440"></canvas>
+
+  <script>
+    const canvas = document.getElementById("simCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const funcSelect = document.getElementById("funcSelect");
+    const maxNSlider = document.getElementById("maxNSlider");
+    const maxNLabel = document.getElementById("maxNLabel");
+    const playPauseBtn = document.getElementById("playPauseBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const statusText = document.getElementById("statusText");
+
+    // Coordinate mapping: x in [-8, 8], y in [-4, 4]
+    const xMin = -8, xMax = 8, yMin = -4, yMax = 4;
+
+    function toCanvasX(x) {
+      return ((x - xMin) / (xMax - xMin)) * canvas.width;
+    }
+
+    function toCanvasY(y) {
+      return canvas.height - ((y - yMin) / (yMax - yMin)) * canvas.height;
+    }
+
+    function factorial(n) {
+      let res = 1;
+      for (let i = 2; i <= n; i++) res *= i;
+      return res;
+    }
+
+    function evalTrue(fnName, x) {
+      if (fnName === "sin") return Math.sin(x);
+      if (fnName === "cos") return Math.cos(x);
+      return Math.exp(x);
+    }
+
+    // Maclaurin coefficients c_k such that T_K(x) = sum_{k=0}^K c_k * x^k
+    function maclaurinCoeff(fnName, k) {
+      if (fnName === "sin") {
+        if (k % 2 === 0) return 0;
+        const m = (k - 1) / 2;
+        return (m % 2 === 0 ? 1 : -1) / factorial(k);
+      }
+      if (fnName === "cos") {
+        if (k % 2 !== 0) return 0;
+        const m = k / 2;
+        return (m % 2 === 0 ? 1 : -1) / factorial(k);
+      }
+      return 1 / factorial(k);
+    }
+
+    function evalTaylor(fnName, x, terms) {
+      let sum = 0;
+      for (let k = 0; k <= terms; k++) {
+        sum += maclaurinCoeff(fnName, k) * Math.pow(x, k);
+      }
+      return sum;
+    }
+
+    function drawAxes() {
+      ctx.strokeStyle = "#334155";
+      ctx.lineWidth = 1;
+
+      // X-axis
+      const y0 = toCanvasY(0);
+      ctx.beginPath();
+      ctx.moveTo(0, y0);
+      ctx.lineTo(canvas.width, y0);
+      ctx.stroke();
+
+      // Y-axis
+      const x0 = toCanvasX(0);
+      ctx.beginPath();
+      ctx.moveTo(x0, 0);
+      ctx.lineTo(x0, canvas.height);
+      ctx.stroke();
+    }
+
+    function plotCurve(fnName, isTaylor, terms, color, lineWidth) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineWidth;
+      ctx.beginPath();
+
+      let started = false;
+      const steps = 600;
+      for (let i = 0; i <= steps; i++) {
+        const x = xMin + (i / steps) * (xMax - xMin);
+        const y = isTaylor ? evalTaylor(fnName, x, terms) : evalTrue(fnName, x);
+
+        // Skip non-finite or extreme vertical jumps outside view
+        if (!Number.isFinite(y) || Math.abs(y) > 20) {
+          started = false;
+          continue;
+        }
+
+        const cx = toCanvasX(x);
+        const cy = toCanvasY(y);
+        if (!started) {
+          ctx.moveTo(cx, cy);
+          started = true;
+        } else {
+          ctx.lineTo(cx, cy);
+        }
+      }
+      ctx.stroke();
+    }
+
+    let currentTerms = 0;
+    let isPlaying = true;
+    let lastStepTime = 0;
+    const stepIntervalMs = 650;
+
+    function render(now) {
+      const fnName = funcSelect.value;
+      const maxTerms = Number(maxNSlider.value);
+      maxNLabel.textContent = maxTerms;
+
+      if (isPlaying && now - lastStepTime >= stepIntervalMs) {
+        lastStepTime = now;
+        currentTerms = currentTerms >= maxTerms ? 0 : currentTerms + 1;
+      }
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawAxes();
+      plotCurve(fnName, false, currentTerms, "#38bdf8", 2.5);
+      plotCurve(fnName, true, currentTerms, "#fb923c", 2.5);
+
+      statusText.textContent = `Degree / Terms shown: ${currentTerms} / ${maxTerms}`;
+      requestAnimationFrame(render);
+    }
+
+    playPauseBtn.addEventListener("click", () => {
+      isPlaying = !isPlaying;
+      playPauseBtn.textContent = isPlaying ? "Pause" : "Play";
+    });
+
+    resetBtn.addEventListener("click", () => {
+      currentTerms = 0;
+      isPlaying = true;
+      playPauseBtn.textContent = "Pause";
+    });
+
+    funcSelect.addEventListener("change", () => {
+      currentTerms = 0;
+    });
+
+    maxNSlider.addEventListener("input", () => {
+      if (currentTerms > Number(maxNSlider.value)) {
+        currentTerms = Number(maxNSlider.value);
+      }
+    });
+
+    requestAnimationFrame(render);
+  </script>
+</body>
+</html>

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Taylor Series Engineering Simulation</title>
+<style>
+:root{font-family:Arial,sans-serif;color:#172033;background:#f4f7fb}
+body{margin:0;padding:24px}
+main{max-width:1050px;margin:auto}
+h1{margin:0 0 8px;color:#153b68}
+.sub{color:#526176;margin:0 0 22px}
+.panel{background:white;border:1px solid #dce4ef;border-radius:14px;padding:18px;margin:14px 0;box-shadow:0 3px 14px #18345b0b}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px}
+label{display:block;font-weight:700;margin-bottom:8px}
+input{width:100%;accent-color:#1769aa}
+.value{font-variant-numeric:tabular-nums;color:#1769aa}
+canvas{width:100%;height:300px;display:block}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.stat{background:#eef5fc;padding:13px;border-radius:10px}
+.stat b{display:block;font-size:1.25rem;margin-top:5px;color:#174d7c}
+.note{line-height:1.55;color:#3e4b5e}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:.9rem}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px}
+@media(max-width:600px){body{padding:12px}canvas{height:240px}}
+</style>
+</head>
+<body>
+<main>
+<h1>Taylor’s Series – Engineering Simulation</h1>
+<p class="sub">Interactive comparison of a nonlinear function and its third-degree Taylor approximation.</p>
+<section class="panel">
+<h2>1. Change the input values</h2>
+<div class="controls">
+<div><label for="yv">Fixed y value: <span class="value" id="yout">0.00</span></label><input id="yv" type="range" min="-1.5" max="1.5" step="0.05" value="0"></div>
+<div><label for="xv">Test x value: <span class="value" id="xout">0.50</span></label><input id="xv" type="range" min="-1.5" max="1.5" step="0.05" value="0.5"></div>
+<div><label for="range">Graph x-range: <span class="value" id="rout">1.50</span></label><input id="range" type="range" min="0.5" max="2.5" step="0.1" value="1.5"></div>
+</div>
+</section>
+<section class="panel">
+<h2>2. Function comparison</h2>
+<div class="legend"><span><i class="dot" style="background:#1769aa"></i>Original: eˣ cos(y)</span><span><i class="dot" style="background:#e17b25"></i>Taylor T₃(x,y)</span></div>
+<canvas id="plot" width="1000" height="340"></canvas>
+<p class="note">The curves are compared while y is held fixed. Move the sliders to see how the Taylor approximation behaves at different points.</p>
+</section>
+<section class="panel">
+<h2>3. Numerical result at the selected point</h2>
+<div class="stats">
+<div class="stat">Original function<b id="fval">—</b></div>
+<div class="stat">Taylor approximation<b id="tval">—</b></div>
+<div class="stat">Absolute error<b id="err">—</b></div>
+</div>
+</section>
+<section class="panel">
+<h2>4. Engineering application</h2>
+<p class="note">In electronics and communication engineering, nonlinear mathematical relationships can occur in circuit and device models. Taylor’s Series replaces a complicated function with a polynomial near a chosen operating point. This makes calculations and local analysis easier. This demonstration illustrates the approximation method; it is not a complete physical circuit simulator.</p>
+<p><b>Formula used:</b> f(x,y) = eˣ cos(y)</p>
+<p><b>Third-degree Taylor polynomial about (0,0):</b><br>
+T₃(x,y) = 1 + x + (x² − y²)/2 + (x³ − 3xy²)/6</p>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const f=(x,y)=>Math.exp(x)*Math.cos(y);
+const t=(x,y)=>1+x+(x*x-y*y)/2+(x*x*x-3*x*y*y)/6;
+function draw(){
+ const y=+$('yv').value, x=+$('xv').value, r=+$('range').value;
+ $('yout').textContent=y.toFixed(2);$('xout').textContent=x.toFixed(2);$('rout').textContent=r.toFixed(2);
+ $('fval').textContent=f(x,y).toFixed(6);$('tval').textContent=t(x,y).toFixed(6);$('err').textContent=Math.abs(f(x,y)-t(x,y)).toFixed(6);
+ const c=$('plot'),ctx=c.getContext('2d'),W=c.width,H=c.height,L=65,R=25,Tp=20,B=42;
+ ctx.clearRect(0,0,W,H);
+ const vals=[];for(let i=0;i<=240;i++){let xx=-r+2*r*i/240;vals.push(f(xx,y),t(xx,y));}
+ let ymin=Math.min(...vals),ymax=Math.max(...vals);if(ymax-ymin<.2){ymin-=.1;ymax+=.1}
+ const pad=(ymax-ymin)*.12;ymin-=pad;ymax+=pad;
+ const px=xx=>L+(xx+r)/(2*r)*(W-L-R), py=yy=>H-B-(yy-ymin)/(ymax-ymin)*(H-Tp-B);
+ ctx.strokeStyle='#d9e1eb';ctx.lineWidth=1;ctx.fillStyle='#526176';ctx.font='14px Arial';
+ for(let i=0;i<=5;i++){let yy=ymin+(ymax-ymin)*i/5, yp=py(yy);ctx.beginPath();ctx.moveTo(L,yp);ctx.lineTo(W-R,yp);ctx.stroke();ctx.fillText(yy.toFixed(2),8,yp+5)}
+ for(let i=0;i<=6;i++){let xx=-r+2*r*i/6,xp=px(xx);ctx.beginPath();ctx.moveTo(xp,Tp);ctx.lineTo(xp,H-B);ctx.stroke();ctx.fillText(xx.toFixed(1),xp-12,H-14)}
+ function curve(fn,color){ctx.beginPath();for(let i=0;i<=240;i++){let xx=-r+2*r*i/240, yy=fn(xx,y);if(i===0)ctx.moveTo(px(xx),py(yy));else ctx.lineTo(px(xx),py(yy));}ctx.strokeStyle=color;ctx.lineWidth=3;ctx.stroke()}
+ curve(f,'#1769aa');curve(t,'#e17b25');
+ ctx.strokeStyle='#26364a';ctx.lineWidth=1.5;ctx.strokeRect(L,Tp,W-L-R,H-Tp-B);
+ let xp=px(x);ctx.setLineDash([5,5]);ctx.strokeStyle='#64748b';ctx.beginPath();ctx.moveTo(xp,Tp);ctx.lineTo(xp,H-B);ctx.stroke();ctx.setLineDash([]);
+ ctx.fillStyle='#172033';ctx.font='bold 15px Arial';ctx.fillText('Function value',L,15);ctx.fillText('x',W-20,H-14);
+}
+['yv','xv','range'].forEach(id=>$(id).addEventListener('input',draw));draw();
+</script>
+</body>
+</html>
